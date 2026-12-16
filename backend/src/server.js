@@ -12,7 +12,7 @@ const app = express();
 app.use(cors({
   origin: [
     "http://localhost:5173",
-    "https://study-rag-psi.vercel.app/"
+    "https://study-rag-psi.vercel.app"
   ]
 }));
 app.use(express.json());
