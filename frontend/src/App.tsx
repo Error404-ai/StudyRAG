@@ -1,243 +1,127 @@
-
-import { useRef, useState, type ChangeEvent } from "react";
-import {
-  BookOpen,
-  Plus,
-  FileText,
-  FileUp,
-  MessageSquare,
-  Settings,
-  PanelLeftClose,
-  Sparkles,
-  Send,
-  Paperclip,
-  GraduationCap,
-  Clock3,
-  MoreHorizontal,
-  X,
-} from "lucide-react";
+import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { BookOpen, Plus, FileText, Send } from "lucide-react";
+import { ask, uploadPdf, type Doc, type Source } from "./api";
 import "./App.css";
 
+type Turn = { question: string; answer: string; sources: Source[] };
+
 function App() {
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [doc, setDoc] = useState<Doc | null>(null);
+  const [turns, setTurns] = useState<Turn[]>([]);
+  const [question, setQuestion] = useState("");
+  const [busy, setBusy] = useState<"upload" | "answer" | null>(null);
+  const [error, setError] = useState("");
+  const [open, setOpen] = useState<Source | null>(null);
 
-  const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-
-    if (file && file.type === "application/pdf") {
-      setSelectedFile(file);
-    } else if (file) {
-      alert("Please select a PDF file.");
+  async function handleFile(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (file.type !== "application/pdf") return setError("Choose a PDF file.");
+    if (file.size > 20 * 1024 * 1024) return setError("That PDF is over 20 MB.");
+    setBusy("upload");
+    setError("");
+    try {
+      setDoc(await uploadPdf(file));
+      setTurns([]);
+      setOpen(null);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(null);
     }
-  };
+  }
+
+  async function handleAsk(e: FormEvent) {
+    e.preventDefault();
+    const q = question.trim();
+    if (!q || !doc || busy) return;
+    setQuestion("");
+    setError("");
+    setBusy("answer");
+    setTurns((t) => [...t, { question: q, answer: "", sources: [] }]);
+    const update = (fn: (turn: Turn) => Turn) =>
+      setTurns((t) => [...t.slice(0, -1), fn(t[t.length - 1])]);
+    try {
+      await ask(q, doc.docId, {
+        sources: (sources) => update((turn) => ({ ...turn, sources })),
+        token: (text) => update((turn) => ({ ...turn, answer: turn.answer + text })),
+      });
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const pick = () => fileRef.current?.click();
 
   return (
     <div className="app-layout">
       <aside className="sidebar">
         <div className="brand">
-          <div className="brand-icon">
-            <BookOpen size={21} />
-          </div>
+          <div className="brand-icon"><BookOpen size={21} /></div>
           <span>Study<span className="brand-highlight">RAG</span></span>
-          <button className="icon-button sidebar-toggle" aria-label="Close sidebar">
-            <PanelLeftClose size={18} />
-          </button>
         </div>
-
-        <button className="new-chat-button">
-          <Plus size={18} />
-          New conversation
+        <button className="new-chat-button" onClick={() => { setTurns([]); setOpen(null); }} disabled={!!busy}>
+          <Plus size={18} /> New conversation
         </button>
-
-        <div className="sidebar-section">
-          <div className="section-heading">
-            <span>WORKSPACE</span>
-            <MoreHorizontal size={17} />
+        {doc ? (
+          <div className="document-item">
+            <FileText size={17} /> <span title={doc.name}>{doc.name}</span>
           </div>
-
-          <button className="sidebar-link active">
-            <MessageSquare size={17} />
-            Chat with notes
-          </button>
-
-          <button className="sidebar-link">
-            <FileText size={17} />
-            My documents
-          </button>
-
-          <button className="sidebar-link">
-            <GraduationCap size={17} />
-            My quizzes
-          </button>
-        </div>
-
-        <div className="sidebar-section documents-section">
-          <div className="section-heading">
-            <span>RECENT DOCUMENTS</span>
-            <button
-              className="small-icon-button"
-              onClick={() => fileInputRef.current?.click()}
-              aria-label="Add document"
-            >
-              <Plus size={16} />
-            </button>
-          </div>
-
-          {selectedFile ? (
-            <div className="document-item">
-              <FileText size={17} />
-              <span title={selectedFile.name}>{selectedFile.name}</span>
-              <button
-                className="small-icon-button"
-                onClick={() => setSelectedFile(null)}
-                aria-label="Remove selected file"
-              >
-                <X size={14} />
-              </button>
-            </div>
-          ) : (
-            <p className="empty-documents">No documents uploaded yet.</p>
-          )}
-        </div>
-
-        <div className="sidebar-bottom">
-          <button className="sidebar-link">
-            <Settings size={17} />
-            Settings
-          </button>
-          <div className="profile">
-            <div className="avatar">S</div>
-            <div className="profile-info">
-              <strong>My Workspace</strong>
-              <span>Personal account</span>
-            </div>
-            <MoreHorizontal size={18} />
-          </div>
-        </div>
+        ) : (
+          <p className="empty-documents">No documents uploaded yet.</p>
+        )}
       </aside>
 
       <main className="main-content">
-        <header className="topbar">
-          <div className="breadcrumb">
-            <span>Workspace</span>
-            <span className="breadcrumb-divider">/</span>
-            <strong>Chat with notes</strong>
-          </div>
-
-          <div className="topbar-right">
-            <span className="status-indicator">
-              <span className="status-dot" />
-              AI Assistant
-            </span>
-            <button className="icon-button" aria-label="More options">
-              <MoreHorizontal size={20} />
-            </button>
-          </div>
-        </header>
-
         <section className="chat-area">
           <div className="welcome-content">
-            <div className="welcome-icon">
-              <Sparkles size={27} />
-            </div>
-
-            <span className="eyebrow">YOUR AI STUDY COMPANION</span>
-            <h1>What would you like<br />to learn today?</h1>
-            <p>
-              Upload your notes, ask questions, and get accurate answers
-              backed by citations from your own documents.
-            </p>
-
+            {turns.length === 0 && <h1>What would you like to learn today?</h1>}
             <div className="upload-card">
-              <div className="upload-icon">
-                <FileUp size={23} />
-              </div>
-
               <div className="upload-text">
-                <strong>Upload your study material</strong>
-                <span>PDF files up to 20 MB</span>
+                <strong>{doc ? doc.name : "Upload your study material"}</strong>
+                <span>
+                  {busy === "upload" ? "Reading and indexing…" : doc ? `${doc.pages} pages indexed` : "PDF files up to 20 MB"}
+                </span>
               </div>
-
-              <button
-                className="upload-button"
-                onClick={() => fileInputRef.current?.click()}
-              >
-                <Plus size={16} />
-                Add PDF
+              <button className="upload-button" onClick={pick} disabled={!!busy}>
+                <Plus size={16} /> {doc ? "Change PDF" : "Add PDF"}
               </button>
-
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="application/pdf,.pdf"
-                hidden
-                onChange={handleFileChange}
-              />
+              <input ref={fileRef} type="file" accept="application/pdf,.pdf" hidden onChange={handleFile} />
             </div>
 
-            {selectedFile && (
-              <div className="selected-file">
-                <FileText size={17} />
-                <span>{selectedFile.name}</span>
-                <button
-                  onClick={() => setSelectedFile(null)}
-                  aria-label="Remove selected file"
-                >
-                  <X size={16} />
-                </button>
-              </div>
-            )}
-
-            <div className="suggestions-heading">
-              <span>TRY ASKING</span>
-              <Clock3 size={14} />
-            </div>
-
-            <div className="suggestion-grid">
-              <button className="suggestion-card">
-                <span>Explain a difficult concept</span>
-                <span className="suggestion-arrow">↗</span>
-              </button>
-              <button className="suggestion-card">
-                <span>Summarize my notes</span>
-                <span className="suggestion-arrow">↗</span>
-              </button>
-              <button className="suggestion-card">
-                <span>Find important topics</span>
-                <span className="suggestion-arrow">↗</span>
-              </button>
-              <button className="suggestion-card">
-                <span>Prepare for my exam</span>
-                <span className="suggestion-arrow">↗</span>
-              </button>
-            </div>
-
-            <button className="quiz-button">
-              <GraduationCap size={19} />
-              <span>
-                <strong>Generate a quiz from your notes</strong>
-                <small>Test your knowledge with AI-generated questions</small>
-              </span>
-              <span className="quiz-arrow">→</span>
-            </button>
+            {turns.map((turn, i) => (
+              <article key={i} className="turn">
+                <h2>{turn.question}</h2>
+                <p>{turn.answer || (busy === "answer" && i === turns.length - 1 ? "Thinking…" : "")}</p>
+                <div className="citations">
+                  {turn.sources.map((s, j) => (
+                    <button key={j} onClick={() => setOpen(open === s ? null : s)}>Page {s.page}</button>
+                  ))}
+                </div>
+                {open && turn.sources.includes(open) && <blockquote>{open.text}</blockquote>}
+              </article>
+            ))}
+            {error && <p role="alert" className="error">{error}</p>}
           </div>
 
           <div className="chat-composer">
-            <div className="composer-box">
-              <button className="icon-button" aria-label="Attach a document">
-                <Paperclip size={19} />
-              </button>
+            <form className="composer-box" onSubmit={handleAsk}>
               <input
-                type="text"
-                placeholder="Ask anything about your notes..."
-                disabled
+                value={question}
+                onChange={(e) => setQuestion(e.target.value)}
+                maxLength={1000}
+                placeholder={doc ? "Ask anything about your notes..." : "Add a PDF first"}
+                disabled={!doc}
               />
-              <button className="send-button" disabled aria-label="Send message">
+              <button className="send-button" disabled={!doc || !!busy || !question.trim()} aria-label="Send message">
                 <Send size={17} />
               </button>
-            </div>
-            <p>AI can make mistakes. Verify important information with your source documents.</p>
+            </form>
+            <p>AI can make mistakes. Check the cited pages.</p>
           </div>
         </section>
       </main>

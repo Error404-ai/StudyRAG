@@ -548,3 +548,12 @@
     display: none;
   }
 }
+
+/* append to App.css */
+.turn { margin-top: 24px; font-size: 14px; line-height: 1.7; }
+.turn h2 { font-size: 15px; }
+.turn p { white-space: pre-wrap; }
+.citations { display: flex; flex-wrap: wrap; gap: 8px; }
+.citations button { border: 1px solid #e5e2ff; background: #f7f6ff; color: #5b52d0; border-radius: 8px; padding: 4px 10px; cursor: pointer; }
+.turn blockquote { margin: 10px 0 0; padding: 12px; background: white; border: 1px solid #e9ebf0; border-radius: 8px; }
+.error { color: #b42318; font-size: 13px; }

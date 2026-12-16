@@ -6,8 +6,15 @@ import { extractPages } from "./pdf.js";
 import { chunkPages } from "./chunk.js";
 import { embedTexts, EMBED_MODEL } from "./embed.js";
 import askRouter from "./ask.js";
+import cors from "cors";
 
 const app = express();
+app.use(cors({
+  origin: [
+    "http://localhost:5173",
+    "https://study-rag-psi.vercel.app/"
+  ]
+}));
 app.use(express.json());
 const upload = multer({
   storage: multer.memoryStorage(),
