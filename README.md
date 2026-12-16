@@ -3,9 +3,7 @@
 **Upload your notes, ask questions, get answers with page citations.**
 A Retrieval-Augmented Generation (RAG) app that answers only from your own documents and says so when it can't find the answer.
 
-**Live demo:** [ADD_LIVE_URL](ADD_LIVE_URL) &nbsp;|&nbsp; **Demo video:** ADD_GIF_OR_VIDEO_LINK
-
-![StudyRAG demo](docs/demo.gif)
+**Live demo:** [https://study-rag-psi.vercel.app/](https://study-rag-psi.vercel.app/)
 
 ---
 
@@ -158,4 +156,4 @@ npm run dev
 
 ## Author
 
-**Tanisha Bhatt** | [GitHub](https://github.com/Error404-ai) | [LinkedIn](ADD_LINKEDIN_URL)
+**Tanisha Bhatt** | [GitHub](https://github.com/Error404-ai) 
