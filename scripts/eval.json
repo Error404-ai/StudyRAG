@@ -1,0 +1,19 @@
+[
+  { "question": "What is the difference between embedding and referencing data in MongoDB?", "pages": [1] },
+  { "question": "What is a partial unique index and when would I use one?", "pages": [2] },
+  { "question": "Why does the field order matter in a compound index?", "pages": [2] },
+  { "question": "Which aggregation stage should come first for performance?", "pages": [3] },
+  { "question": "How can aggregation pipelines help build a dashboard?", "pages": [3] },
+  { "question": "Is a JWT encrypted, and what should never go in its payload?", "pages": [4] },
+  { "question": "How long should access tokens live?", "pages": [4] },
+  { "question": "Which HTTP status code means too many requests?", "pages": [5, 7] },
+  { "question": "Why is POST not idempotent?", "pages": [5] },
+  { "question": "How is a WebSocket different from HTTP polling?", "pages": [6] },
+  { "question": "What is the token bucket algorithm?", "pages": [7] },
+  { "question": "What is the cache-aside pattern?", "pages": [8] },
+  { "question": "How much did caching reduce API response time?", "pages": [8] },
+  { "question": "Who won the 2018 FIFA World Cup?" },
+  { "question": "How do I train a convolutional neural network?" },
+  { "question": "What is the capital of Australia?" },
+  { "question": "What is Kubernetes and how does it schedule pods?" }
+]
