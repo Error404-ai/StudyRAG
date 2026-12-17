@@ -17,6 +17,18 @@ function send(res, event, data) {
   res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
 }
 
+// Gemini sometimes returns 503 (model busy). Wait 2s, then 4s, before giving up.
+async function generateWithRetry(params, tries = 3) {
+  for (let i = 1; ; i++) {
+    try {
+      return await ai.models.generateContentStream(params);
+    } catch (err) {
+      if (err.status !== 503 || i >= tries) throw err;
+      await new Promise((r) => setTimeout(r, i * 2000));
+    }
+  }
+}
+
 const router = Router();
 
 // POST /api/ask  { question: string, docId?: string }
@@ -55,7 +67,7 @@ router.post("/", async (req, res) => {
       .map((h) => `<chunk page="${h.page}">\n${h.text}\n</chunk>`)
       .join("\n");
 
-    const stream = await ai.models.generateContentStream({
+    const stream = await generateWithRetry({
       model: MODEL,
       contents: `<context>\n${context}\n</context>\n\nQuestion: ${question}`,
       config: { systemInstruction: SYSTEM_PROMPT },
