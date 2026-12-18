@@ -1,10 +1,11 @@
 import { Router } from "express";
+import { ObjectId } from "mongodb";
 import { GoogleGenAI } from "@google/genai";
 import { retrieve } from "./retrieve.js";
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 const MODEL = process.env.GEMINI_MODEL || "gemini-3.6-flash";
-const MIN_SCORE = Number(process.env.MIN_SCORE ?? 0.6); // tune this in your Day 4 eval
+const MIN_SCORE = Number(process.env.MIN_SCORE ?? 0.6); // tune this with scripts/eval.js
 
 const SYSTEM_PROMPT = `You answer questions using ONLY the study material inside <context> tags.
 Rules:
@@ -17,18 +18,6 @@ function send(res, event, data) {
   res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
 }
 
-// Gemini sometimes returns 503 (model busy). Wait 2s, then 4s, before giving up.
-async function generateWithRetry(params, tries = 3) {
-  for (let i = 1; ; i++) {
-    try {
-      return await ai.models.generateContentStream(params);
-    } catch (err) {
-      if (err.status !== 503 || i >= tries) throw err;
-      await new Promise((r) => setTimeout(r, i * 2000));
-    }
-  }
-}
-
 const router = Router();
 
 // POST /api/ask  { question: string, docId?: string }
@@ -37,7 +26,11 @@ router.post("/", async (req, res) => {
   if (typeof question !== "string" || !question.trim() || question.length > 1000) {
     return res.status(400).json({ error: "Send a 'question' string (max 1000 chars)" });
   }
+  if (docId !== undefined && !(typeof docId === "string" && ObjectId.isValid(docId))) {
+    return res.status(400).json({ error: "Invalid docId" });
+  }
 
+  // Listen on the response: req "close" can fire as soon as the body is read.
   let closed = false;
   res.on("close", () => (closed = true));
 
@@ -67,7 +60,7 @@ router.post("/", async (req, res) => {
       .map((h) => `<chunk page="${h.page}">\n${h.text}\n</chunk>`)
       .join("\n");
 
-    const stream = await generateWithRetry({
+    const stream = await ai.models.generateContentStream({
       model: MODEL,
       contents: `<context>\n${context}\n</context>\n\nQuestion: ${question}`,
       config: { systemInstruction: SYSTEM_PROMPT },
