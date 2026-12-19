@@ -1,6 +1,5 @@
-import { GoogleGenAI } from "@google/genai";
-
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+import { ai } from "./llm.js";
+import { withRetry } from "./retry.js";
 
 export const EMBED_MODEL = "gemini-embedding-001";
 export const EMBED_DIMS = 768; // must match numDimensions in atlas-vector-index.json
@@ -17,11 +16,13 @@ export async function embedTexts(texts, taskType = "RETRIEVAL_DOCUMENT") {
   const vectors = [];
   for (let i = 0; i < texts.length; i += BATCH_SIZE) {
     const batch = texts.slice(i, i + BATCH_SIZE);
-    const res = await ai.models.embedContent({
-      model: EMBED_MODEL,
-      contents: batch,
-      config: { taskType, outputDimensionality: EMBED_DIMS },
-    });
+    const res = await withRetry(() =>
+      ai.models.embedContent({
+        model: EMBED_MODEL,
+        contents: batch,
+        config: { taskType, outputDimensionality: EMBED_DIMS },
+      })
+    );
     vectors.push(...res.embeddings.map((e) => e.values));
   }
   return vectors;
